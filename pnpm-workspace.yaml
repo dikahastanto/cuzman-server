@@ -1,0 +1,9 @@
+allowBuilds:
+  esbuild: true
+permissions:
+  '@prisma/orm-postgres':
+    skills: true
+  bcrypt:
+    build: true
+  prisma:
+    skills: true

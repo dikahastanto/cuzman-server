@@ -1,0 +1,127 @@
+// use prisma-8
+types {
+  UpdatedAtString = TimestamptzString @default(now()) @onCreate(now()) @onUpdate(now())
+}
+
+native_enum HttpMethod {
+  GET = "GET"
+  POST = "POST"
+  PUT = "PUT"
+  PATCH = "PATCH"
+  DELETE = "DELETE"
+  HEAD = "HEAD"
+  OPTIONS = "OPTIONS"
+}
+
+native_enum UserRole {
+  SUPERADMIN = "SUPERADMIN"
+  USER = "USER"
+}
+
+model User {
+  id                 String            @id @onCreate(uuid(7))
+  email              String            @unique
+  password           String
+  name               String
+  role               pg.enum(UserRole) @default("USER")
+  isActive           Boolean           @default(true) @map("is_active")
+  mustChangePassword Boolean           @default(false) @map("must_change_password")
+  tokenVersion       Int               @default(0) @map("token_version")
+  createdAt          TimestamptzString @default(now()) @map("created_at")
+  updatedAt          UpdatedAtString   @map("updated_at")
+
+  ownedProjects      Project[]
+  memberships        ProjectMember[]
+  refreshTokens      RefreshToken[]
+  updatedRequests    ApiRequest[]
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String             @id @onCreate(uuid(7))
+  userId    String             @map("user_id")
+  user      User               @relation(fields: [userId], references: [id])
+  tokenHash String             @unique @map("token_hash")
+  expiresAt TimestamptzString  @map("expires_at")
+  revokedAt TimestamptzString? @map("revoked_at")
+  createdAt TimestamptzString  @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+model Project {
+  id          String            @id @onCreate(uuid(7))
+  name        String
+  description String?
+  ownerId     String            @map("owner_id")
+  owner       User              @relation(fields: [ownerId], references: [id])
+  auth        Json(storage: jsonb) @default(json`{ "type": "none" }`)
+  createdAt   TimestamptzString @default(now()) @map("created_at")
+  updatedAt   UpdatedAtString   @map("updated_at")
+
+  members     ProjectMember[]
+  folders     Folder[]
+  requests    ApiRequest[]
+
+  @@index([ownerId])
+  @@map("projects")
+}
+
+model ProjectMember {
+  id        String            @id @onCreate(uuid(7))
+  projectId String            @map("project_id")
+  project   Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  userId    String            @map("user_id")
+  user      User              @relation(fields: [userId], references: [id])
+  joinedAt  TimestamptzString @default(now()) @map("joined_at")
+
+  @@unique([projectId, userId])
+  @@index([userId])
+  @@map("project_members")
+}
+
+model Folder {
+  id        String            @id @onCreate(uuid(7))
+  projectId String            @map("project_id")
+  project   Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  parentId  String?           @map("parent_id")
+  parent    Folder?           @relation("FolderTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children  Folder[]          @relation("FolderTree")
+  name      String
+  sortOrder Int               @default(0) @map("sort_order")
+  createdAt TimestamptzString @default(now()) @map("created_at")
+  updatedAt UpdatedAtString   @map("updated_at")
+
+  requests  ApiRequest[]
+
+  @@index([projectId])
+  @@index([parentId])
+  @@map("folders")
+}
+
+model ApiRequest {
+  id          String               @id @onCreate(uuid(7))
+  projectId   String               @map("project_id")
+  project     Project              @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  folderId    String?              @map("folder_id")
+  folder      Folder?              @relation(fields: [folderId], references: [id], onDelete: Cascade)
+  name        String
+  method      pg.enum(HttpMethod)  @default("GET")
+  url         String               @default("")
+  params      Json(storage: jsonb)
+  headers     Json(storage: jsonb)
+  body        Json(storage: jsonb)
+  auth        Json(storage: jsonb) @default(json`{ "type": "inherit" }`)
+  postScript  String               @default("") @map("post_script")
+  sortOrder   Int                  @default(0) @map("sort_order")
+  updatedById String               @map("updated_by")
+  updatedBy   User                 @relation(fields: [updatedById], references: [id])
+  createdAt   TimestamptzString    @default(now()) @map("created_at")
+  updatedAt   UpdatedAtString      @map("updated_at")
+
+  @@index([projectId])
+  @@index([folderId])
+  @@map("requests")
+}

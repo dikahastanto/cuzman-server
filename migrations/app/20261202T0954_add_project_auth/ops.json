@@ -1,0 +1,108 @@
+[
+  {
+    "id": "column.public.projects.auth",
+    "label": "Add column \"auth\" to \"projects\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "auth",
+        "table": "projects"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"auth\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "projects",
+          "auth"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"auth\" on \"projects\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"auth\"",
+        "sql": "ALTER TABLE \"public\".\"projects\" ADD COLUMN \"auth\" jsonb DEFAULT '{\"type\":\"none\"}'::jsonb NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"auth\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "projects",
+          "auth"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"auth\" on \"projects\""
+        }
+      },
+      {
+        "description": "verify column \"auth\" has type \"jsonb\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "projects",
+          "auth",
+          "jsonb"
+        ]
+      },
+      {
+        "description": "verify column \"auth\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "projects",
+          "auth",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "setDefault.requests.auth",
+    "label": "Set default on \"requests\".\"auth\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "auth",
+        "table": "requests"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"auth\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "requests",
+          "auth"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"auth\" on \"requests\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set default on \"auth\"",
+        "sql": "ALTER TABLE \"public\".\"requests\" ALTER COLUMN \"auth\" SET DEFAULT '{\"type\":\"inherit\"}'::jsonb"
+      }
+    ],
+    "postcheck": []
+  }
+]
